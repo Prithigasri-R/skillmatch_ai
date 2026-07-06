@@ -1174,3 +1174,229 @@ body {
   .chat-bubble { max-width: 88%; }
   .suggestion-chip { font-size: 0.75rem; padding: 0.3rem 0.65rem; }
 }
+
+
+/* ── Interview Prep Enhancements ── */
+.ip-timer {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-timer-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0 0.2rem;
+  opacity: 0.7;
+}
+.ip-timer-btn:hover { opacity: 1; }
+
+/* Mode toggle */
+.ip-mode-toggle {
+  display: flex;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.ip-mode-btn {
+  background: white;
+  border: none;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: #666;
+  transition: all 0.15s;
+}
+.ip-mode-btn:hover { background: #f0f6ff; color: #4f8ef7; }
+.ip-mode-btn.active { background: #4f8ef7; color: white; }
+
+/* Voice box */
+.ip-voice-box {
+  background: #f8faff;
+  border: 1.5px dashed #bee3f8;
+  border-radius: 8px;
+  padding: 1rem;
+}
+
+.ip-voice-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.ip-record-btn {
+  background: #4f8ef7;
+  color: white;
+  border: none;
+  padding: 0.5rem 1.2rem;
+  border-radius: 25px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+.ip-record-btn:hover { background: #3a7de0; }
+.ip-record-btn.recording {
+  background: #e53e3e;
+  animation: pulse-btn 1.2s infinite;
+}
+
+@keyframes pulse-btn {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(229,62,62,0.4); }
+  50%       { box-shadow: 0 0 0 8px rgba(229,62,62,0); }
+}
+
+.ip-recording-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: #e53e3e;
+  margin-bottom: 0.5rem;
+}
+
+.ip-rec-dot {
+  width: 10px;
+  height: 10px;
+  background: #e53e3e;
+  border-radius: 50%;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.2; }
+}
+
+.ip-transcript {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+/* ── Voice Mode (Interview Prep) ── */
+.ip-mode-toggle {
+  display: flex;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  margin-left: 1rem;
+}
+
+.ip-mode-btn {
+  background: white;
+  border: none;
+  padding: 0.3rem 0.85rem;
+  font-size: 0.82rem;
+  cursor: pointer;
+  color: #666;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.ip-mode-btn:hover { background: #f0f6ff; color: #4f8ef7; }
+.ip-mode-btn.active { background: #4f8ef7; color: white; font-weight: 600; }
+
+.ip-voice-box {
+  background: #f8faff;
+  border: 1.5px dashed #bee3f8;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 0.25rem;
+}
+
+.ip-voice-controls {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.ip-record-btn {
+  background: #4f8ef7;
+  color: white;
+  border: none;
+  padding: 0.5rem 1.3rem;
+  border-radius: 25px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+.ip-record-btn:hover { background: #3a7de0; transform: scale(1.02); }
+.ip-record-btn.recording {
+  background: #e53e3e;
+  animation: pulse-btn 1.2s infinite;
+}
+
+@keyframes pulse-btn {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(229,62,62,0.4); }
+  50%       { box-shadow: 0 0 0 8px rgba(229,62,62,0); }
+}
+
+.ip-recording-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  color: #e53e3e;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.ip-rec-dot {
+  width: 10px;
+  height: 10px;
+  background: #e53e3e;
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0.15; }
+}
+
+.ip-transcript {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+}
+
+.ip-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 20px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ip-timer-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0 0.15rem;
+  opacity: 0.65;
+  line-height: 1;
+}
+.ip-timer-btn:hover { opacity: 1; }

@@ -2,7 +2,7 @@ from flask import Blueprint, request, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from datetime import datetime
 from bson.objectid import ObjectId
-from .models import jobs_col, applications_col
+from .models import jobs_col, applications_col, users_col, resumes_col
 
 jobs_bp = Blueprint("jobs", __name__)
 
@@ -11,11 +11,15 @@ jobs_bp = Blueprint("jobs", __name__)
 def list_jobs():
     skill = request.args.get("skill", "").lower()
     location = request.args.get("location", "").lower()
-    query = {"status": {"$ne": "closed"}}
+    recruiter_id = request.args.get("recruiter_id", "")
+    include_closed = request.args.get("include_closed", "false").lower() == "true"
+    query = {} if include_closed else {"status": {"$ne": "closed"}}
     if skill:
         query["required_skills"] = {"$regex": skill, "$options": "i"}
     if location:
         query["location"] = {"$regex": location, "$options": "i"}
+    if recruiter_id:
+        query["recruiter_id"] = recruiter_id
     jobs = list(jobs_col.find(query).sort("posted_at", -1))
     return jsonify([_serialize(j) for j in jobs])
 
@@ -126,6 +130,48 @@ def my_applications():
     } for a in apps])
 
 
+@jobs_bp.route("/recruiter/analytics", methods=["GET"])
+@jwt_required()
+def recruiter_analytics():
+    claims = get_jwt()
+    if claims["role"] != "recruiter":
+        return jsonify({"error": "Unauthorized"}), 403
+    user_id = get_jwt_identity()
+    recruiter_jobs = list(jobs_col.find({"recruiter_id": user_id}))
+    job_ids = [str(j["_id"]) for j in recruiter_jobs]
+    apps = list(applications_col.find({"job_id": {"$in": job_ids}}))
+
+    # Top skills across all job postings
+    from collections import Counter
+    all_skills = []
+    for j in recruiter_jobs:
+        skills = j.get("required_skills", "")
+        if isinstance(skills, list):
+            all_skills.extend(skills)
+        else:
+            all_skills.extend([s.strip() for s in skills.split(",") if s.strip()])
+    top_skills = Counter(all_skills).most_common(8)
+
+    # Applications per job
+    apps_per_job = Counter(a["job_id"] for a in apps)
+    job_stats = [{
+        "title": j["title"],
+        "applications": apps_per_job.get(str(j["_id"]), 0),
+        "views": j.get("views", 0),
+        "status": j.get("status", "open"),
+    } for j in recruiter_jobs]
+
+    return jsonify({
+        "total_jobs": len(recruiter_jobs),
+        "open_jobs": len([j for j in recruiter_jobs if j.get("status") == "open"]),
+        "total_applications": len(apps),
+        "shortlisted": len([a for a in apps if a["status"] == "shortlisted"]),
+        "rejected": len([a for a in apps if a["status"] == "rejected"]),
+        "top_skills": [{"skill": s, "count": c} for s, c in top_skills],
+        "job_stats": job_stats,
+    })
+
+
 @jobs_bp.route("/recruiter/applications", methods=["GET"])
 @jwt_required()
 def recruiter_applications():
@@ -135,14 +181,26 @@ def recruiter_applications():
 
     user_id = get_jwt_identity()
     recruiter_jobs = list(jobs_col.find({"recruiter_id": user_id}))
-    job_ids = [str(j["_id"]) for j in recruiter_jobs]
-    apps = list(applications_col.find({"job_id": {"$in": job_ids}}))
+    job_map = {str(j["_id"]): j for j in recruiter_jobs}
+    job_ids = list(job_map.keys())
+    apps = list(applications_col.find({"job_id": {"$in": job_ids}}).sort("applied_at", -1))
+    # Enrich with candidate info
+    user_ids = list({a["user_id"] for a in apps})
+    users = {str(u["_id"]): u for u in users_col.find({"_id": {"$in": [ObjectId(uid) for uid in user_ids]}})}
+    resumes = {r["user_id"]: r for r in resumes_col.find({"user_id": {"$in": user_ids}})}
+
     return jsonify([{
         "application_id": str(a["_id"]),
         "user_id": a["user_id"],
+        "candidate_name": users.get(a["user_id"], {}).get("name", "Unknown"),
+        "candidate_email": users.get(a["user_id"], {}).get("email", ""),
+        "candidate_skills": resumes.get(a["user_id"], {}).get("skills", []),
+        "candidate_experience": resumes.get(a["user_id"], {}).get("experience", ""),
         "job_id": a["job_id"],
+        "job_title": job_map.get(a["job_id"], {}).get("title", "Unknown"),
         "status": a["status"],
         "match_score": a["match_score"],
+        "applied_at": a["applied_at"].isoformat(),
     } for a in apps])
 
 
@@ -155,6 +213,46 @@ def update_status(app_id):
     data = request.get_json()
     applications_col.update_one({"_id": ObjectId(app_id)}, {"$set": {"status": data["status"]}})
     return jsonify({"message": "Status updated"})
+
+
+@jobs_bp.route("/applications/bulk-status", methods=["PATCH"])
+@jwt_required()
+def bulk_update_status():
+    claims = get_jwt()
+    if claims["role"] != "recruiter":
+        return jsonify({"error": "Unauthorized"}), 403
+    data = request.get_json()
+    app_ids = data.get("application_ids", [])
+    status = data.get("status")
+    if not app_ids or not status:
+        return jsonify({"error": "Missing fields"}), 400
+    applications_col.update_many(
+        {"_id": {"$in": [ObjectId(aid) for aid in app_ids]}},
+        {"$set": {"status": status}}
+    )
+    return jsonify({"message": f"Updated {len(app_ids)} applications"})
+
+
+@jobs_bp.route("/recruiter/notifications", methods=["GET"])
+@jwt_required()
+def recruiter_notifications():
+    claims = get_jwt()
+    if claims["role"] != "recruiter":
+        return jsonify({"error": "Unauthorized"}), 403
+    user_id = get_jwt_identity()
+    recruiter_jobs = list(jobs_col.find({"recruiter_id": user_id}))
+    job_map = {str(j["_id"]): j["title"] for j in recruiter_jobs}
+    job_ids = list(job_map.keys())
+    # Last 10 applications as notifications
+    recent = list(applications_col.find({"job_id": {"$in": job_ids}}).sort("applied_at", -1).limit(10))
+    user_ids = [a["user_id"] for a in recent]
+    users = {str(u["_id"]): u["name"] for u in users_col.find({"_id": {"$in": [ObjectId(uid) for uid in user_ids]}})}
+    return jsonify([{
+        "id": str(a["_id"]),
+        "message": f"{users.get(a['user_id'], 'A candidate')} applied for {job_map.get(a['job_id'], 'a job')}",
+        "applied_at": a["applied_at"].isoformat(),
+        "status": a["status"],
+    } for a in recent])
 
 
 def _serialize(job):

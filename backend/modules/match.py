@@ -1,7 +1,7 @@
 from flask import Blueprint, jsonify
 from flask_jwt_extended import jwt_required, get_jwt_identity, get_jwt
 from bson.objectid import ObjectId
-from .models import resumes_col, jobs_col
+from .models import resumes_col, jobs_col, users_col
 from .matcher import compute_match_score
 
 match_bp = Blueprint("match", __name__)
@@ -65,4 +65,14 @@ def recommend_candidates(job_id):
         })
 
     scored.sort(key=lambda x: x["match_score"], reverse=True)
-    return jsonify(scored[:20])
+    top = scored[:20]
+
+    # Enrich with user info
+    user_ids = [c["user_id"] for c in top]
+    users = {str(u["_id"]): u for u in users_col.find({"_id": {"$in": [ObjectId(uid) for uid in user_ids]}})}
+    for c in top:
+        u = users.get(c["user_id"], {})
+        c["candidate_name"] = u.get("name", "Unknown")
+        c["candidate_email"] = u.get("email", "")
+
+    return jsonify(top)
